@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { onMount } from 'svelte';
+	import { onMount, onDestroy } from 'svelte';
 	import QRCode from 'qrcode';
 	import JSZip from 'jszip';
 
@@ -32,16 +32,20 @@
 
 	let settings = $state<Settings>({ ...DEFAULTS });
 	let settingsLoaded = $state(false);
+	let saved = $state(false);
+
+	let lastJson = '';
+	let savedTimer: ReturnType<typeof setTimeout>;
 
 	function loadSettings() {
 		try {
 			const raw = localStorage.getItem(STORAGE_KEY);
 			if (!raw) return;
-			const saved = JSON.parse(raw);
-			if (!saved || typeof saved !== 'object') return;
+			const stored = JSON.parse(raw);
+			if (!stored || typeof stored !== 'object') return;
 			for (const key of Object.keys(DEFAULTS) as (keyof Settings)[]) {
-				if (typeof saved[key] === typeof DEFAULTS[key]) {
-					(settings as Record<string, unknown>)[key] = saved[key];
+				if (typeof stored[key] === typeof DEFAULTS[key]) {
+					(settings as Record<string, unknown>)[key] = stored[key];
 				}
 			}
 		} catch {}
@@ -152,14 +156,16 @@
 
 	onMount(async () => {
 		loadSettings();
+		lastJson = JSON.stringify($state.snapshot(settings));
 		settingsLoaded = true;
-
 		try {
 			templateImg = await loadImage(DEFAULT_TEMPLATE);
 		} catch {
 			templateName = 'Belum ada template, silakan upload (PNG/WEBP).';
 		}
 	});
+
+	onDestroy(() => clearTimeout(savedTimer));
 
 	async function onTemplateChange(e: Event) {
 		const input = e.currentTarget as HTMLInputElement;
@@ -188,12 +194,19 @@
 		const snapshot = $state.snapshot(settings) as Settings;
 		if (!settingsLoaded) return;
 
+		const json = JSON.stringify(snapshot);
+		if (json === lastJson) return;
+		lastJson = json;
+
 		try {
-			if (JSON.stringify(snapshot) === JSON.stringify(DEFAULTS)) {
+			if (json === JSON.stringify(DEFAULTS)) {
 				localStorage.removeItem(STORAGE_KEY);
 			} else {
-				localStorage.setItem(STORAGE_KEY, JSON.stringify(snapshot));
+				localStorage.setItem(STORAGE_KEY, json);
 			}
+			saved = true;
+			clearTimeout(savedTimer);
+			savedTimer = setTimeout(() => (saved = false), 700);
 		} catch {}
 	});
 
@@ -201,6 +214,7 @@
 		try {
 			localStorage.clear();
 		} catch {}
+		lastJson = JSON.stringify(DEFAULTS);
 		Object.assign(settings, DEFAULTS);
 		alert('Pengaturan direset.');
 	}
@@ -403,7 +417,7 @@
 			<fieldset>
 				<legend>Petunjuk Penggunaan</legend>
 				<div class="desc">
-					<p><b>Buka website ini di komputer/laptop agar lebih mudah</b></p>
+					<p><b>Buka website ini di komputer/laptop untuk kemudahan akses</b></p>
 					<p>1. Upload desain atau template tiket dibagian Template Tiket</p>
 					<p>2. Isi kolom Data dari data tiket spreadsheet</p>
 					<p>3. Sesuaikan penempatan nama dan QR kode pada bagian Teks Nama dan QR Code</p>
@@ -427,7 +441,7 @@
 						name="data"
 						id="data"
 						rows="15"
-						placeholder={'PBL-3HCN2YB1K4VIZ71NO\tADITYA SASANA MUKTI\tX TKP 1\nPBL-RLV5F4ZLGIHGXPDI1\tAKBAR FADHILLAH\tX TKP 1'}
+						placeholder={'PBL-3HCN2YB1K4VIZ71NO\tAYU ANDRA\tX TKP 1\nPBL-RLV5F4ZLGIHGXPDI1\tANGGA YUNANDA\tX TKP 1'}
 						bind:value={data}></textarea>
 					<button type="button" onclick={resetInputs} disabled={!data}> Reset Data </button>
 				</div>
@@ -481,6 +495,7 @@
 					{@render num('Posisi Y teks (%)', 'textY', 0, 100, 0.5)}
 					{@render num('Lebar maks teks (%)', 'maxTextWidth', 1, 100, 0.5)}
 				</div>
+				{#if saved}<div class="svd">Disimpan!</div>{/if}
 			</fieldset>
 
 			<fieldset>
@@ -504,6 +519,7 @@
 						</select>
 					</label>
 				</div>
+				{#if saved}<div class="svd">Disimpan!</div>{/if}
 			</fieldset>
 
 			<div class="preview">

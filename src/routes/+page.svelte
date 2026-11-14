@@ -2,6 +2,7 @@
 	import { onMount, onDestroy } from 'svelte';
 	import QRCode from 'qrcode';
 	import JSZip from 'jszip';
+	import { API_URL } from '$app/env/public';
 
 	const DEFAULT_TEMPLATE = '/ticket-template.png';
 	const ALLOWED_TYPES = ['image/png', 'image/webp'];
@@ -359,6 +360,22 @@
 		}
 	}
 
+	async function createTicket(templateImg: HTMLImageElement) {
+		const s = $state.snapshot(settings) as Settings;
+		const total = entries.length;
+		let done = 0;
+
+		const zip = new JSZip();
+		await fillZip(zip, entries, templateImg, s, () => {
+			done++;
+			progress = `Memproses ${done}/${total}...`;
+		});
+
+		const blob = await zip.generateAsync({ type: 'blob' });
+		download(blob, `${safeName(className)}.zip`);
+		progress = `Selesai: ${total} tiket (${className}).`;
+	}
+
 	async function handleSubmit(e: SubmitEvent) {
 		e.preventDefault();
 		error = '';
@@ -370,19 +387,20 @@
 
 		loading = true;
 		try {
-			const s = $state.snapshot(settings) as Settings;
-			const total = entries.length;
-			let done = 0;
+			const ft = await fetch(`${API_URL}/api/proxy?path=admin&ep=getInfo`);
+			if (!ft.ok) return alert('Something went wrong...');
+			const ftJson = await ft.json();
+			const isFinal = ftJson['result']['isFinal'];
+			let c;
+			if (!isFinal) {
+				c = confirm('Tiket Belum Difinalisasi!\nApakah Anda ingin melanjutkan?');
+			} else {
+				await createTicket(templateImg);
+			}
 
-			const zip = new JSZip();
-			await fillZip(zip, entries, templateImg, s, () => {
-				done++;
-				progress = `Memproses ${done}/${total}...`;
-			});
-
-			const blob = await zip.generateAsync({ type: 'blob' });
-			download(blob, `${safeName(className)}.zip`);
-			progress = `Selesai: ${total} tiket (${className}).`;
+			if (c) {
+				await createTicket(templateImg);
+			}
 		} catch (err) {
 			error = err instanceof Error ? err.message : 'Terjadi kesalahan.';
 			progress = '';

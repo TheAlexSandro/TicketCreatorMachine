@@ -14,7 +14,7 @@ Sebelum memulai, Anda harus menyiapkan hal berikut:
 
 ### Clone
 Untuk berkontribusi ke dalam proyek ini, silahkan ikuti petunjuk berikut:
-- Clone repository ini ke komputer Anda (lokal) dengan cara: <code>git clone https://github.com/TheAlexSandro/TicketCreatorMachine.git</code>
+- Clone repository ini ke komputer Anda (lokal) dengan cara: <code>git clone https://github.com/pblsmekensa/TicketCreatorMachine.git</code>
 
 ### Membuat Environment
 Anda harus membuat environment dulu agar aplikasi bekerja dengan baik di lokal
